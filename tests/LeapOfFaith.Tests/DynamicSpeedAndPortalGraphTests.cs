@@ -942,11 +942,11 @@ public sealed class DynamicSpeedAndPortalGraphTests
         string dir = AppContext.BaseDirectory;
         while (!string.IsNullOrEmpty(dir))
         {
-            if (File.Exists(Path.Combine(dir, "LeapOfFaithResearch.sln")))
+            if (File.Exists(Path.Combine(dir, "BunnyHopper.sln")))
                 return dir;
             dir = Path.GetDirectoryName(dir) ?? string.Empty;
         }
-        throw new DirectoryNotFoundException("Could not locate LeapOfFaithResearch.sln from test base directory.");
+        throw new DirectoryNotFoundException("Could not locate BunnyHopper.sln from test base directory.");
     }
 
     [Fact]

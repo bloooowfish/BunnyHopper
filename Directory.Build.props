@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Platform Condition="'$(Platform)' == '' and '$(MSBuildProjectName)' == 'LeapOfFaith.Recorder'">x64</Platform>
+    <Platform Condition="'$(Platform)' == '' and '$(MSBuildProjectName)' == 'BunnyHopper'">x64</Platform>
     <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
   </PropertyGroup>
 </Project>

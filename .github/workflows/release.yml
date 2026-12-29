@@ -30,7 +30,7 @@ jobs:
           }
 
           "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "RELEASE_ASSET_NAME=LeapOfFaith.Recorder-$version.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RELEASE_ASSET_NAME=BunnyHopper-$version.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
@@ -48,7 +48,7 @@ jobs:
 
       - name: Restore
         shell: pwsh
-        run: dotnet restore .\LeapOfFaithResearch.sln
+        run: dotnet restore .\BunnyHopper.sln
 
       - name: Test
         shell: pwsh
@@ -56,12 +56,12 @@ jobs:
 
       - name: Build release package
         shell: pwsh
-        run: dotnet build .\src\LeapOfFaith.Recorder\LeapOfFaith.Recorder.csproj -c Release -p:Platform=x64 -p:Version=$env:RELEASE_VERSION --no-restore
+        run: dotnet build .\src\BunnyHopper\BunnyHopper.csproj -c Release -p:Platform=x64 -p:Version=$env:RELEASE_VERSION --no-restore
 
       - name: Validate and stage release asset
         shell: pwsh
         run: |
-          $zipPath = Join-Path $env:GITHUB_WORKSPACE 'src\LeapOfFaith.Recorder\bin\Release\LeapOfFaith.Recorder\latest.zip'
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE 'src\BunnyHopper\bin\Release\BunnyHopper\latest.zip'
           if (-not (Test-Path -LiteralPath $zipPath)) {
             throw "Build did not produce expected plugin package: $zipPath"
           }
@@ -92,7 +92,7 @@ jobs:
             $archive.Dispose()
           }
 
-          if ($manifest.InternalName -ne 'LeapOfFaith.Recorder') {
+          if ($manifest.InternalName -ne 'BunnyHopper') {
             throw "Unexpected plugin manifest InternalName: $($manifest.InternalName)"
           }
           if ($manifest.AssemblyVersion -ne $env:RELEASE_VERSION) {
@@ -109,4 +109,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME $env:RELEASE_ASSET_PATH --verify-tag --title "Leap of Faith Prototype $env:RELEASE_VERSION" --notes "Leap of Faith Prototype $env:RELEASE_VERSION"
+        run: gh release create $env:GITHUB_REF_NAME $env:RELEASE_ASSET_PATH --verify-tag --title "BunnyHopper $env:RELEASE_VERSION" --notes "BunnyHopper $env:RELEASE_VERSION"

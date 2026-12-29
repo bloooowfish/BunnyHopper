@@ -561,11 +561,11 @@ public sealed class PhaseNextResearchTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "LeapOfFaithResearch.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "BunnyHopper.sln")))
                 return dir.FullName;
             dir = dir.Parent;
         }
-        throw new DirectoryNotFoundException("Could not locate LeapOfFaithResearch.sln above test output directory.");
+        throw new DirectoryNotFoundException("Could not locate BunnyHopper.sln above test output directory.");
     }
 
     [Fact]

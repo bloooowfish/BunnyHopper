@@ -474,7 +474,7 @@ public static class Program
     private static int RunBuildProbes(string[] args)
     {
         string sqpack = GetArg(args, "--sqpack") ?? DefaultSqPackPath;
-        string outPath = GetArg(args, "--out") ?? @"src\LeapOfFaith.Recorder\Resources\variant_stage_probes.json";
+        string outPath = GetArg(args, "--out") ?? @"src\BunnyHopper\Resources\variant_stage_probes.json";
 
         var sw = Stopwatch.StartNew();
         var extractor = new SqPackCourseExtractor(sqpack);

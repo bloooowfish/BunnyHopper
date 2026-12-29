@@ -364,7 +364,7 @@ public static class Html3DExporter
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>LeapOfFaithResearch - __TITLE_TEXT__</title>
+<title>BunnyHopper - __TITLE_TEXT__</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d1117; color: #e6edf3; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; }
