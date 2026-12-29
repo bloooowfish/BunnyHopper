@@ -1,0 +1,15 @@
+{
+  "Author": "bloooowfish",
+  "Name": "Leap of Faith Prototype",
+  "InternalName": "LeapOfFaith.Recorder",
+  "Punchline": "Real-time 3D route guide, packet tracker, and 60Hz telemetry recorder for Leap of Faith.",
+  "Description": "Identifies Leap of Faith course variants on entry, tracks incremental AOI trophy spawns and 0x034E/0x014E server packets, renders live 3D maneuver overlays, and records 60Hz telemetry.",
+  "ApplicableVersion": "any",
+  "RepoUrl": "https://github.com/bloooowfish/LeapOfFaithResearch",
+  "Tags": [
+    "diagnostics",
+    "research",
+    "capture",
+    "overlay"
+  ]
+}

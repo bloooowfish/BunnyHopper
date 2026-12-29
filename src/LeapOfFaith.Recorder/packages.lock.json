@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0-windows7.0": {
+      "DalamudPackager": {
+        "type": "Direct",
+        "requested": "[15.0.0, )",
+        "resolved": "15.0.0",
+        "contentHash": "411vwC8/X8Z/sQ2TI6v3SvOn66xFPeOjFn3Zn+h0d3Ox2t1kFm66AhDvmx/qcMwVrR+Hidxj0dadpQ2dgyXMBQ=="
+      },
+      "DotNet.ReproducibleBuilds": {
+        "type": "Direct",
+        "requested": "[1.2.39, )",
+        "resolved": "1.2.39",
+        "contentHash": "fcFN01tDTIQqDuTwr1jUQK/geofiwjG5DycJQOnC72i1SsLAk1ELe+apBOuZ11UMQG8YKFZG1FgvjZPbqHyatg=="
+      },
+      "Unscrambler.XIV": {
+        "type": "Direct",
+        "requested": "[7.58.1, )",
+        "resolved": "7.58.1",
+        "contentHash": "UHf9lFur9kHoWZKFclpKAdQNYocmUWe87I1Fv1d/4KHxtsgqqyHaNKAFwDTG2u+v512/NDj5EyvGwmB4NDvJRw=="
+      },
+      "leapoffaith.core": {
+        "type": "Project"
+      }
+    }
+  }
+}

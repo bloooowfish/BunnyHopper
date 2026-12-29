@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <Version>7.58.1.0</Version>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\LeapOfFaith.Extractor\SqPackCourseExtractor.cs" Link="Runtime\SqPackCourseExtractor.cs" />
+    <EmbeddedResource Include="Localization\*.json" LogicalName="LeapOfFaith.Recorder.Localization.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\variant_stage_probes.json" LogicalName="LeapOfFaith.Recorder.Resources.variant_stage_probes.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Unscrambler.XIV" Version="7.58.1" />
+    <ProjectReference Include="..\LeapOfFaith.Core\LeapOfFaith.Core.csproj" />
+  </ItemGroup>
+</Project>
