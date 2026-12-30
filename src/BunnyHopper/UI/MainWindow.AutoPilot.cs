@@ -9,24 +9,21 @@ namespace BunnyHopper.UI;
 
 public sealed partial class MainWindow
 {
-    private void DrawAutoPilotSection()
+    private void DrawCourseAutoPilotControlCard(LiveCourseStateSnapshot snap, bool inLof)
     {
         var ap = _liveCoordinator.LatestAutoPilotOutput;
         var mode = _liveCoordinator.AutoPilotMode;
         bool running = mode != AutoPilotMode.Off;
         bool hooksOk = _liveCoordinator.MoveHooksActive;
-        bool inLof = LeapOfFaithProtocolConstants.IsLeapOfFaithTerritory(_clientState.TerritoryType);
-        bool canStart = hooksOk && inLof && _liveCoordinator.CacheLoaded;
-        var snap = _liveCoordinator.LatestSnapshot;
+        bool engineReady = _liveCoordinator.IsRouteEngineReady;
+        bool canStart = hooksOk && inLof && engineReady;
+        bool wasdStops = _config.PauseAutoMoveOnManualInput;
         bool paused = ap.SubState is AutoPilotSubState.PausedOnManualInput or AutoPilotSubState.PausedOnStepComplete or AutoPilotSubState.PausedOnGoal;
         bool stuck = !running && ap.SubState == AutoPilotSubState.PausedOnStuck;
 
-        LofWidgets.PageHeader(Loc.T("nav.autopilot"), Loc.T("page.autopilot_sub"));
-
-        using (LofWidgets.Card("ap_status", 14f, tint: running ? LofTheme.Success with { W = 0.08f } : null))
+        using (LofWidgets.Card("course_controls", 9f, tint: running ? LofTheme.Success with { W = 0.08f } : null))
         {
-            // Status orb: running = green play, paused = amber pause, stuck = red warning, stopped = neutral power.
-            float orb = LofTheme.Px(40f);
+            float orb = LofTheme.Px(30f);
             Vector2 p = ImGui.GetCursorScreenPos();
             var draw = ImGui.GetWindowDrawList();
             Vector2 c = p + new Vector2(orb * 0.5f);
@@ -35,8 +32,8 @@ public sealed partial class MainWindow
                 : stuck ? (LofTheme.Danger, FontAwesomeIcon.ExclamationTriangle)
                 : paused ? (LofTheme.Warning, FontAwesomeIcon.Pause)
                 : (LofTheme.TextMuted, FontAwesomeIcon.PowerOff);
-            draw.AddCircleFilled(c, orb * 0.5f, LofTheme.U32(orbCol with { W = running || stuck || paused ? 0.16f : 0.08f }), 32);
-            draw.AddCircle(c, (orb * 0.5f) - 0.5f, LofTheme.U32(orbCol with { W = 0.7f }), 32, 1.2f);
+            draw.AddCircleFilled(c, orb * 0.5f, LofTheme.U32(orbCol with { W = running || stuck || paused ? 0.16f : 0.08f }), 28);
+            draw.AddCircle(c, (orb * 0.5f) - 0.5f, LofTheme.U32(orbCol with { W = 0.7f }), 28, 1.1f);
             ImGui.PushFont(UiBuilder.IconFont);
             string ic = orbIcon.ToIconString();
             Vector2 isz = ImGui.CalcTextSize(ic);
@@ -44,95 +41,154 @@ public sealed partial class MainWindow
             ImGui.PopFont();
             ImGui.Dummy(new Vector2(orb, orb));
 
-            ImGui.SameLine(0f, LofTheme.Px(12f));
+            ImGui.SameLine(0f, LofTheme.Px(10f));
             ImGui.BeginGroup();
             string title = running
                 ? (mode == AutoPilotMode.StepSingleManeuver ? Loc.T("ap.title_step") : Loc.T("ap.title_running"))
                 : (paused || stuck ? Loc.T("ap.title_paused") : Loc.T("ap.title_stopped"));
-            LofWidgets.LargeText(title, 1.12f, LofTheme.TextStrong);
+            ImGui.TextColored(LofTheme.TextStrong, title);
             string moveMode = _liveCoordinator.LegacyMoveMode ? Loc.T("ap.mode_legacy") : Loc.T("ap.mode_standard");
-            string subtitle = running || paused || stuck
-                ? Loc.Tf("ap.subtitle", LofUiText.SubStateLabel(ap.SubState), ap.ActiveSegmentIndex + 1, moveMode)
-                : moveMode;
+            string subtitle = _config.ResearchMode
+                ? (running || paused || stuck
+                    ? Loc.Tf("ap.subtitle", LofUiText.SubStateDoingLabel(ap.SubState), ap.ActiveSegmentIndex + 1, moveMode)
+                    : (_stoppedByUser ? Loc.T("ap.stopped_by_user") : moveMode))
+                : (running || paused || stuck
+                    ? LofUiText.SubStateDoingLabel(ap.SubState)
+                    : (_stoppedByUser ? Loc.T("ap.stopped_by_user") : Loc.T("ap.ready_idle")));
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() - LofTheme.Px(2f));
             ImGui.TextColored(LofTheme.TextMuted, subtitle);
+            if (_config.ResearchMode && !string.IsNullOrEmpty(ap.StatusText) && ImGui.IsItemHovered())
+                ImGui.SetTooltip(ap.StatusText);
             ImGui.EndGroup();
 
-            // Action buttons: right-aligned on the title row when they fit, otherwise on their own row.
-            float gap = LofTheme.Px(8f);
+            if (snap.HasMoonspore)
+            {
+                ImGui.SameLine(0f, LofTheme.Px(10f));
+                ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Max(0f, (orb - ImGui.GetFrameHeight()) * 0.5f));
+                LofWidgets.DotPill(Loc.Tf("course.moonspore", snap.MoonsporeRemainingSec), LofTheme.RouteBoost);
+            }
+
+            float gap = LofTheme.Px(6f);
+            float groupGap = LofTheme.Px(10f);
+            float btnH = ImGui.GetFrameHeight() + LofTheme.Px(2f);
+            string replanLabel = Loc.T("course.replan");
+            string resetLabel = Loc.T("course.reset");
+            float replanW = LofWidgets.ButtonWidth(replanLabel, FontAwesomeIcon.Redo);
+            float resetW = LofWidgets.ButtonWidth(resetLabel, FontAwesomeIcon.TrashAlt);
+
+            string stop = Loc.T("ap.stop");
+            string? stopHint = wasdStops ? Loc.T("hud.wasd_stop") : null;
+            float stopHintW = stopHint != null ? ImGui.CalcTextSize(stopHint).X + LofTheme.Px(6f) : 0f;
+            string start = Loc.T("ap.start");
+            string step = Loc.T("ap.step");
+            float apW = running
+                ? LofWidgets.ButtonWidth(stop, FontAwesomeIcon.Stop) + stopHintW
+                : LofWidgets.ButtonWidth(step, FontAwesomeIcon.StepForward) + gap + LofWidgets.ButtonWidth(start, FontAwesomeIcon.Play);
+
+            float rightW = apW + groupGap + replanW + gap + resetW;
+            bool sameRow = RightAlignBlock(rightW, gap * 2f);
+            float btnY = sameRow ? ImGui.GetCursorPosY() + ((orb - btnH) * 0.5f) : ImGui.GetCursorPosY();
+
+            ImGui.SetCursorPosY(btnY);
             if (running)
             {
-                string stop = Loc.T("ap.stop");
-                float w = LofWidgets.ButtonWidth(stop, FontAwesomeIcon.Stop) + ImGui.CalcTextSize("WASD").X + LofTheme.Px(6f);
-                if (RightAlignBlock(w, gap * 2f))
-                    ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ((orb - ImGui.GetFrameHeight()) * 0.5f) - LofTheme.Px(1f));
-                if (LofWidgets.Button("##ap_stop", stop, LofButtonStyle.Danger, FontAwesomeIcon.Stop, hint: "WASD"))
+                if (LofWidgets.Button("##ap_stop", stop, LofButtonStyle.Danger, FontAwesomeIcon.Stop, hint: stopHint))
+                {
+                    _stoppedByUser = true;
                     _liveCoordinator.StopAutoMove("Stopped from UI");
+                }
             }
             else
             {
-                string start = Loc.T("ap.start");
-                string step = Loc.T("ap.step");
-                float w = LofWidgets.ButtonWidth(start, FontAwesomeIcon.Play) + gap + LofWidgets.ButtonWidth(step, FontAwesomeIcon.StepForward);
-                if (RightAlignBlock(w, gap * 2f))
-                    ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ((orb - ImGui.GetFrameHeight()) * 0.5f) - LofTheme.Px(1f));
                 if (LofWidgets.Button("##ap_step", step, LofButtonStyle.Default, FontAwesomeIcon.StepForward, disabled: !canStart))
+                {
+                    _stoppedByUser = false;
                     _liveCoordinator.StartAutoStep();
+                }
                 ImGui.SameLine(0f, gap);
+                ImGui.SetCursorPosY(btnY);
                 if (LofWidgets.Button("##ap_start", start, LofButtonStyle.Primary, FontAwesomeIcon.Play, disabled: !canStart))
+                {
+                    _stoppedByUser = false;
                     _liveCoordinator.StartAutoContinuous();
+                }
             }
 
-            ImGui.Spacing();
-            DrawAutoPilotTimeline();
+            ImGui.SameLine(0f, groupGap);
+            ImGui.SetCursorPosY(btnY);
+            if (LofWidgets.Button("##lof_replan", replanLabel, LofButtonStyle.Default, FontAwesomeIcon.Redo))
+                _liveCoordinator.ForceReplan();
+
+            ImGui.SameLine(0f, gap);
+            ImGui.SetCursorPosY(btnY);
+            if (LofWidgets.HoldButton("##lof_reset", resetLabel, LofButtonStyle.Danger, FontAwesomeIcon.TrashAlt, holdSeconds: 0.5f))
+                _liveCoordinator.ResetSession();
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(Loc.T("course.reset_hold_tip"));
 
             if (!canStart && !running)
             {
                 ImGui.Spacing();
                 string reason = !hooksOk
                     ? Loc.Tf("ap.cannot_hooks", _liveCoordinator.MoveHookStatus)
-                    : !inLof ? Loc.T("ap.cannot_territory") : Loc.T("ap.cannot_cache");
+                    : !inLof
+                        ? Loc.T("ap.cannot_territory")
+                        : (_liveCoordinator.HasZeroBakeContext ? Loc.T("ap.ready_zerobake_building") : Loc.T("ap.cannot_cache"));
                 LofWidgets.Icon(FontAwesomeIcon.InfoCircle, LofTheme.Info);
                 ImGui.SameLine(0f, LofTheme.Px(8f));
                 LofWidgets.MutedWrapped(reason);
             }
         }
 
-        if (!_config.EnableDynamicSpeedRouting)
-            DrawSpeedWarningBanner(snap.SpeedWarning, "ap");
+        if (!wasdStops)
+        {
+            LofWidgets.DrawInlineBanner("ap_warn_nowasd", FontAwesomeIcon.ExclamationTriangle, Loc.T("ap.warn_no_manual_pause"), LofTheme.Danger);
+            ImGui.Dummy(new Vector2(0f, LofTheme.Px(2f)));
+        }
+    }
 
-        if (BeginGrid("##lofap_stats", 3, 130f))
+    private void DrawAutoPilotSettingsCards()
+    {
+        // Grouped Option Cards: Safety | Automation
+        if (BeginColumns("##lofap_groups", 2, 1.0f, 1.0f))
         {
             ImGui.TableNextColumn();
-            float err = ap.LastLandingErrorXZ;
-            bool hasLanding = err > 0.0001f || ap.LastLandingErrorY > 0.0001f;
-            Vector4 errCol = !hasLanding ? LofTheme.TextFaint : (err <= 0.8f ? LofTheme.Success : (err <= 1.6f ? LofTheme.Warning : LofTheme.Danger));
-            StatTile("ap_tile_landing", Loc.T("ap.last_landing"), hasLanding ? $"{err:F2}" : "-", hasLanding ? "y" : "",
-                hasLanding ? Loc.Tf("ap.landing_dy", ap.LastLandingErrorY) : Loc.T("ap.no_landing"), errCol);
+            using (LofWidgets.Card("ap_group_safety", 10f))
+            {
+                LofWidgets.CardHeader(FontAwesomeIcon.ShieldAlt, Loc.T("ap.group_safety"));
+                bool pauseManual = _config.PauseAutoMoveOnManualInput;
+                if (LofWidgets.SettingRowToggle("ap_pause", Loc.T("ap.opt_pause"), Loc.T("ap.opt_pause_sub"), ref pauseManual))
+                {
+                    _config.PauseAutoMoveOnManualInput = pauseManual;
+                    Save();
+                }
+            }
+
             ImGui.TableNextColumn();
-            StatTile("ap_tile_replans", Loc.T("ap.replans"), $"{snap.ReplanCount}", "",
-                snap.BlacklistedManeuverCount > 0 ? Loc.Tf("ap.replans_bl", snap.BlacklistedManeuverCount) : Loc.T("ap.this_session"));
-            ImGui.TableNextColumn();
-            StatTile("ap_tile_hook", Loc.T("ap.move_hook"), hooksOk ? Loc.T("ap.hook_on") : Loc.T("ap.hook_off"), "",
-                _liveCoordinator.LegacyMoveMode ? Loc.T("ap.mode_legacy") : Loc.T("ap.mode_standard"), hooksOk ? LofTheme.Success : LofTheme.Danger);
+            using (LofWidgets.Card("ap_group_auto", 10f))
+            {
+                LofWidgets.CardHeader(FontAwesomeIcon.Magic, Loc.T("ap.group_auto"));
+                bool autoEntry = _config.AutoStartOnEntry;
+                if (LofWidgets.SettingRowToggle("ap_autoentry", Loc.T("ap.opt_auto_entry"), Loc.T("ap.opt_auto_entry_sub"), ref autoEntry))
+                {
+                    _config.AutoStartOnEntry = autoEntry;
+                    Save();
+                }
+                LofTheme.SubtleDivider();
+                bool autoExit = _config.AutoExitOnGoal;
+                if (LofWidgets.SettingRowToggle("ap_autoexit", Loc.T("ap.opt_auto_exit"), Loc.T("ap.opt_auto_exit_sub"), ref autoExit))
+                {
+                    _config.AutoExitOnGoal = autoExit;
+                    Save();
+                }
+            }
             ImGui.EndTable();
         }
 
-        using (LofWidgets.Card("ap_options", 12f))
+        // Full-width Driving card
+        using (LofWidgets.Card("ap_group_drive", 10f))
         {
-            bool pauseManual = _config.PauseAutoMoveOnManualInput;
-            if (LofWidgets.SettingRowToggle("ap_pause", Loc.T("ap.opt_pause"), Loc.T("ap.opt_pause_sub"), ref pauseManual))
-            {
-                _config.PauseAutoMoveOnManualInput = pauseManual;
-                Save();
-            }
-            LofTheme.SubtleDivider();
-            bool waitAck = _config.AutoMoveWaitForTrophyAck;
-            if (LofWidgets.SettingRowToggle("ap_ack", Loc.T("ap.opt_ack"), Loc.T("ap.opt_ack_sub"), ref waitAck))
-            {
-                _config.AutoMoveWaitForTrophyAck = waitAck;
-                Save();
-            }
-            LofTheme.SubtleDivider();
+            LofWidgets.CardHeader(FontAwesomeIcon.TachometerAlt, Loc.T("ap.group_drive"));
             bool dynSpeed = _config.EnableDynamicSpeedRouting;
             if (LofWidgets.SettingRowToggle("ap_dynspeed", Loc.T("ap.opt_dyn_speed"), Loc.T("ap.opt_dyn_speed_sub"), ref dynSpeed))
             {
@@ -146,98 +202,44 @@ public sealed partial class MainWindow
                 _config.AutoUseSprint = autoSprint;
                 Save();
             }
-            LofTheme.SubtleDivider();
-            bool autoEntry = _config.AutoStartOnEntry;
-            if (LofWidgets.SettingRowToggle("ap_autoentry", Loc.T("ap.opt_auto_entry"), Loc.T("ap.opt_auto_entry_sub"), ref autoEntry))
-            {
-                _config.AutoStartOnEntry = autoEntry;
-                Save();
-            }
-            LofTheme.SubtleDivider();
-            bool autoExit = _config.AutoExitOnGoal;
-            if (LofWidgets.SettingRowToggle("ap_autoexit", Loc.T("ap.opt_auto_exit"), Loc.T("ap.opt_auto_exit_sub"), ref autoExit))
-            {
-                _config.AutoExitOnGoal = autoExit;
-                Save();
-            }
-            LofTheme.SubtleDivider();
-            bool legacyOnly = _config.RequireLegacyMoveMode;
-            if (LofWidgets.SettingRowToggle("ap_legacyonly", Loc.T("ap.opt_legacy_only"), Loc.T("ap.opt_legacy_only_sub"), ref legacyOnly))
-            {
-                _config.RequireLegacyMoveMode = legacyOnly;
-                Save();
-            }
-            LofTheme.SubtleDivider();
-            bool closedLoop = _config.UseClosedLoopJumpDriver;
-            if (LofWidgets.SettingRowToggle("ap_closedloop", Loc.T("ap.opt_closed_loop"), Loc.T("ap.opt_closed_loop_sub"), ref closedLoop))
-            {
-                _config.UseClosedLoopJumpDriver = closedLoop;
-                Save();
-            }
         }
 
-        if (!string.IsNullOrEmpty(ap.StatusText))
+        // ResearchMode-only collapsible Advanced / Lab card
+        if (_config.ResearchMode)
         {
-            LofWidgets.Faint(Loc.T("ap.status_label"));
-            ImGui.SameLine(0f, LofTheme.Px(6f));
-            ImGui.PushStyleColor(ImGuiCol.Text, LofTheme.TextMuted);
-            ImGui.TextWrapped(ap.StatusText);
-            ImGui.PopStyleColor();
+            using (LofWidgets.Card("ap_group_adv", 10f))
+            {
+                if (LofWidgets.Disclosure("ap_adv", Loc.T("ap.group_advanced"), ref _apAdvancedOpen, Loc.T("badge.lab"), LofTheme.Warning))
+                {
+                    ImGui.Spacing();
+                    bool waitAck = _config.AutoMoveWaitForTrophyAck;
+                    if (LofWidgets.SettingRowToggle("ap_ack", Loc.T("ap.opt_ack"), Loc.T("ap.opt_ack_sub"), ref waitAck))
+                    {
+                        _config.AutoMoveWaitForTrophyAck = waitAck;
+                        Save();
+                    }
+                    LofTheme.SubtleDivider();
+                    bool legacyOnly = _config.RequireLegacyMoveMode;
+                    if (LofWidgets.SettingRowToggle("ap_legacyonly", Loc.T("ap.opt_legacy_only"), Loc.T("ap.opt_legacy_only_sub"), ref legacyOnly))
+                    {
+                        _config.RequireLegacyMoveMode = legacyOnly;
+                        Save();
+                    }
+                    LofTheme.SubtleDivider();
+                    bool closedLoop = _config.UseClosedLoopJumpDriver;
+                    if (LofWidgets.SettingRowToggle(
+                            "ap_closedloop",
+                            Loc.T("ap.opt_closed_loop"),
+                            Loc.T("ap.opt_closed_loop_sub"),
+                            ref closedLoop,
+                            badge: Loc.T("badge.experimental"),
+                            badgeColor: LofTheme.Warning))
+                    {
+                        _config.UseClosedLoopJumpDriver = closedLoop;
+                        Save();
+                    }
+                }
+            }
         }
-
-        ImGui.Dummy(new Vector2(0f, LofTheme.Px(6f)));
-    }
-
-    private void DrawAutoPilotTimeline()
-    {
-        float width = ImGui.GetContentRegionAvail().X;
-        float h = LofTheme.Px(6f);
-        Vector2 pos = ImGui.GetCursorScreenPos();
-        var draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(pos, pos + new Vector2(width, h), LofTheme.U32(LofTheme.Input), h * 0.5f);
-
-        double now = ImGui.GetTime();
-        double t0 = now - ApHistorySeconds;
-        float gap = LofTheme.Px(2f);
-        bool anyActivity = false;
-        for (int i = 0; i < _apHistory.Count; i++)
-        {
-            double a = Math.Max(t0, _apHistory[i].Time);
-            double b = i + 1 < _apHistory.Count ? _apHistory[i + 1].Time : now;
-            if (b <= t0 || b - a <= 0.0)
-                continue;
-            float x0 = pos.X + (float)((a - t0) / ApHistorySeconds * width);
-            float x1 = pos.X + (float)((b - t0) / ApHistorySeconds * width) - gap;
-            if (x1 - x0 < 1f)
-                continue;
-            var st = _apHistory[i].State;
-            Vector4 col = LofUiText.SubStateColor(st);
-            if (st == AutoPilotSubState.Idle)
-                col = col with { W = 0.35f };
-            else
-                anyActivity = true;
-            draw.AddRectFilled(new Vector2(x0, pos.Y), new Vector2(x1, pos.Y + h), LofTheme.U32(col), h * 0.5f);
-        }
-        ImGui.Dummy(new Vector2(width, h));
-
-        string window = Loc.T("ap.timeline_window");
-        float ww = ImGui.CalcTextSize(window).X;
-        if (!anyActivity)
-        {
-            LofWidgets.Faint(Loc.T("ap.timeline_empty"));
-            ImGui.SameLine(MathF.Max(ImGui.GetCursorPosX() + LofTheme.Px(10f), ImGui.GetContentRegionMax().X - ww));
-            LofWidgets.Faint(window);
-            return;
-        }
-
-        LofWidgets.Legend(Loc.T("route.walk"), LofTheme.RouteWalk);
-        ImGui.SameLine(0f, LofTheme.Px(10f));
-        LofWidgets.Legend(Loc.T("route.jump"), LofTheme.RouteJump);
-        ImGui.SameLine(0f, LofTheme.Px(10f));
-        LofWidgets.Legend(Loc.T("route.updraft"), LofTheme.RouteUpdraft);
-        ImGui.SameLine(0f, LofTheme.Px(10f));
-        LofWidgets.Legend(Loc.T("ap.sub.trophydwell"), LofTheme.TextMuted);
-        ImGui.SameLine(MathF.Max(ImGui.GetCursorPosX() + LofTheme.Px(10f), ImGui.GetContentRegionMax().X - ww));
-        LofWidgets.Faint(window);
     }
 }

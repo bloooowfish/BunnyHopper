@@ -9,61 +9,72 @@ using LeapOfFaith.Core.Runtime;
 namespace BunnyHopper.UI.Theme;
 
 /// <summary>
-/// Leap of Faith design tokens (Gold Saucer gold to sky gradient on a cool slate base).
+/// Leap of Faith BunnyHopper obsidian design tokens (acid-lime to cyan accents on deep obsidian).
 /// The same semantic route colors are shared by the ImGui windows and the 3D world overlay.
 /// </summary>
 public static class LofTheme
 {
-    public const float RadiusSm = 6f;
-    public const float RadiusMd = 8f;
-    public const float RadiusLg = 10f;
+    public const float RadiusSm = 1f;
+    public const float RadiusMd = 2f;
+    public const float RadiusLg = 2f;
     public const float RadiusPill = 999f;
 
-    // Surfaces
-    public static readonly Vector4 Rail = Hex(0x0C0E12);
-    public static readonly Vector4 Bg = Hex(0x121419);
-    public static readonly Vector4 Surface = Hex(0x1A1D24);
-    public static readonly Vector4 SurfaceHover = Hex(0x222631);
-    public static readonly Vector4 SurfaceActive = Hex(0x2A2F3B);
-    public static readonly Vector4 Border = Hex(0x272B35);
-    public static readonly Vector4 BorderStrong = Hex(0x383D4A);
-    public static readonly Vector4 Input = Hex(0x0E1014);
-    public static readonly Vector4 InputHover = Hex(0x161920);
-    public static readonly Vector4 InputActive = Hex(0x1E222B);
-    public static readonly Vector4 ButtonBg = Hex(0x292D38);
-    public static readonly Vector4 ButtonHover = Hex(0x353A48);
-    public static readonly Vector4 ButtonActive = Hex(0x414757);
+    // Surfaces (obsidian)
+    public static readonly Vector4 Bg = Hex(0x07080A);
+    public static readonly Vector4 Rail = Hex(0x0B0D11);
+    public static readonly Vector4 Surface = Hex(0x0F1217);
+    public static readonly Vector4 SurfaceHover = Hex(0x161B23);
+    public static readonly Vector4 SurfaceActive = Hex(0x232936);
+    public static readonly Vector4 Border = Hex(0x232730);
+    public static readonly Vector4 BorderStrong = Hex(0x363C49);
+    public static readonly Vector4 Input = Hex(0x0A0C10);
+    public static readonly Vector4 InputHover = Hex(0x12161E);
+    public static readonly Vector4 InputActive = Hex(0x1A202B);
+    public static readonly Vector4 ButtonBg = Hex(0x1A202A);
+    public static readonly Vector4 ButtonHover = Hex(0x242C3A);
+    public static readonly Vector4 ButtonActive = Hex(0x2E384A);
 
     // Text
-    public static readonly Vector4 Text = Hex(0xE8EBF0);
-    public static readonly Vector4 TextMuted = Hex(0x969DAA);
-    public static readonly Vector4 TextFaint = Hex(0x5F6674);
+    public static readonly Vector4 Text = Hex(0xF4F6F8);
+    public static readonly Vector4 TextMuted = Hex(0x8B94A3);
+    public static readonly Vector4 TextFaint = Hex(0x7A8291);
     public static readonly Vector4 TextStrong = Hex(0xFFFFFF);
-    public static readonly Vector4 Ink = Hex(0x16130B);
+    public static readonly Vector4 Ink = Hex(0x07080A);
 
-    // Accent (gold to sky)
+    // BunnyHopper accents
+    public static readonly Vector4 Lime = Hex(0xC8FF3D);
+    public static readonly Vector4 LimeHover = Hex(0xD8FF70);
+    public static readonly Vector4 LimeActive = Hex(0xA6D929);
+    public static readonly Vector4 LimeSoft = Hex(0xC8FF3D, 0.14f);
+    public static readonly Vector4 Cyan = Hex(0x3DE1FF);
+    public static readonly Vector4 CyanSoft = Hex(0x3DE1FF, 0.16f);
+    public static readonly Vector4 Crimson = Hex(0xFF3D8B);
+    public static readonly Vector4 CrimsonSoft = Hex(0xFF3D8B, 0.16f);
+    public static readonly Vector4 Amber = Hex(0xFFB020);
+    public static readonly Vector4 AmberSoft = Hex(0xFFB020, 0.16f);
+    public static readonly Vector4 Goal = Hex(0xE6F7FF);
+
+    // Status & compatibility aliases
+    public static readonly Vector4 Success = Hex(0x3DD68C);
+    public static readonly Vector4 Warning = Amber;
+    public static readonly Vector4 Danger = Crimson;
+    public static readonly Vector4 DangerText = Hex(0xFF89B8);
+    public static readonly Vector4 Info = Cyan;
+    public static readonly Vector4 Sky = Cyan;
+    public static readonly Vector4 SkySoft = CyanSoft;
     public static readonly Vector4 Gold = Hex(0xF2B441);
     public static readonly Vector4 GoldHover = Hex(0xFFC861);
     public static readonly Vector4 GoldActive = Hex(0xD99A2B);
     public static readonly Vector4 GoldSoft = Hex(0xF2B441, 0.15f);
-    public static readonly Vector4 Sky = Hex(0x3CC8F0);
-    public static readonly Vector4 SkySoft = Hex(0x3CC8F0, 0.14f);
-
-    // Status
-    public static readonly Vector4 Success = Hex(0x3DD68C);
-    public static readonly Vector4 Warning = Hex(0xF5C542);
-    public static readonly Vector4 Danger = Hex(0xE5484D);
-    public static readonly Vector4 DangerText = Hex(0xFF8A8D);
-    public static readonly Vector4 Info = Hex(0x5EA8FF);
     public static readonly Vector4 RowAlt = new(1f, 1f, 1f, 0.025f);
 
-    // Route semantics (window legend + 3D overlay)
+    // Route semantics (6-color separated palette shared by legend + 3D overlay)
     public static readonly Vector4 RouteWalk = Hex(0x3CC8F0);
     public static readonly Vector4 RouteJump = Hex(0xF2B441);
     public static readonly Vector4 RouteDrop = Hex(0xA879FF);
-    public static readonly Vector4 RouteUpdraft = Hex(0x7FD8FF);
-    public static readonly Vector4 RouteBoost = Hex(0x35D98A);
-    public static readonly Vector4 RouteSteep = Hex(0xF2E640);
+    public static readonly Vector4 RouteUpdraft = Hex(0xFF6FB5);
+    public static readonly Vector4 RouteBoost = Hex(0xB6F04A);
+    public static readonly Vector4 RouteSteep = Hex(0x3CC8F0);
 
     // Trophy tiers
     public static readonly Vector4 TierGold = Hex(0xFFD447);
@@ -71,8 +82,8 @@ public static class LofTheme
     public static readonly Vector4 TierBronze = Hex(0xE0915A);
 
     // Overlay surfaces
-    public static readonly Vector4 OverlayCard = Hex(0x0C0E12, 0.84f);
-    public static readonly Vector4 OverlayText = Hex(0xF4F6FA);
+    public static readonly Vector4 OverlayCard = Hex(0x07080A, 0.86f);
+    public static readonly Vector4 OverlayText = Hex(0xF4F6F8);
 
     private static readonly Stack<Scope> WindowScopes = new();
     private static Vector2 titleFramePadding;
@@ -124,7 +135,7 @@ public static class LofTheme
         s.Color(ImGuiCol.BorderShadow, Vector4.Zero);
         s.Color(ImGuiCol.Text, Text);
         s.Color(ImGuiCol.TextDisabled, TextFaint);
-        s.Color(ImGuiCol.TextSelectedBg, GoldSoft);
+        s.Color(ImGuiCol.TextSelectedBg, LimeSoft);
         s.Color(ImGuiCol.TitleBg, Rail);
         s.Color(ImGuiCol.TitleBgActive, Rail);
         s.Color(ImGuiCol.TitleBgCollapsed, Rail);
@@ -132,22 +143,22 @@ public static class LofTheme
         s.Color(ImGuiCol.FrameBg, Input);
         s.Color(ImGuiCol.FrameBgHovered, InputHover);
         s.Color(ImGuiCol.FrameBgActive, InputActive);
-        s.Color(ImGuiCol.CheckMark, Gold);
-        s.Color(ImGuiCol.SliderGrab, Gold);
-        s.Color(ImGuiCol.SliderGrabActive, GoldHover);
+        s.Color(ImGuiCol.CheckMark, Lime);
+        s.Color(ImGuiCol.SliderGrab, Lime);
+        s.Color(ImGuiCol.SliderGrabActive, LimeHover);
 
         s.Color(ImGuiCol.Button, ButtonBg);
         s.Color(ImGuiCol.ButtonHovered, ButtonHover);
         s.Color(ImGuiCol.ButtonActive, ButtonActive);
-        s.Color(ImGuiCol.Header, GoldSoft);
+        s.Color(ImGuiCol.Header, LimeSoft);
         s.Color(ImGuiCol.HeaderHovered, SurfaceHover);
         s.Color(ImGuiCol.HeaderActive, SurfaceActive);
         s.Color(ImGuiCol.Separator, Border);
         s.Color(ImGuiCol.SeparatorHovered, BorderStrong);
-        s.Color(ImGuiCol.SeparatorActive, Gold);
+        s.Color(ImGuiCol.SeparatorActive, Lime);
         s.Color(ImGuiCol.ResizeGrip, Border);
         s.Color(ImGuiCol.ResizeGripHovered, BorderStrong);
-        s.Color(ImGuiCol.ResizeGripActive, Gold);
+        s.Color(ImGuiCol.ResizeGripActive, Lime);
 
         s.Color(ImGuiCol.TableHeaderBg, SurfaceHover);
         s.Color(ImGuiCol.TableBorderStrong, BorderStrong);
@@ -166,8 +177,8 @@ public static class LofTheme
         s.Var(ImGuiStyleVar.ChildRounding, Px(RadiusMd));
         s.Var(ImGuiStyleVar.PopupRounding, Px(RadiusMd));
         s.Var(ImGuiStyleVar.ScrollbarRounding, Px(RadiusPill));
-        s.Var(ImGuiStyleVar.ItemSpacing, Px(8f, 7f));
-        s.Var(ImGuiStyleVar.WindowPadding, Px(14f, 12f));
+        s.Var(ImGuiStyleVar.ItemSpacing, Px(8f, 4f));
+        s.Var(ImGuiStyleVar.WindowPadding, Px(12f, 8f));
         s.Var(ImGuiStyleVar.ScrollbarSize, Px(10f));
         s.Var(ImGuiStyleVar.FrameBorderSize, 1f);
         s.Var(ImGuiStyleVar.ChildBorderSize, 1f);
@@ -182,9 +193,9 @@ public static class LofTheme
             WindowScopes.Pop().Dispose();
     }
 
-    public static IDisposable WindowContent() => new FramePaddingScope(Px(8f, 5f));
+    public static IDisposable WindowContent() => new FramePaddingScope(Px(8f, 3.5f));
 
-    /// <summary>Draws a 2px gold to sky line under the native title bar.</summary>
+    /// <summary>Draws a 2px Lime to Cyan line under the native title bar.</summary>
     public static void TitleBarAccent()
     {
         Vector2 winPos = ImGui.GetWindowPos();
@@ -196,10 +207,10 @@ public static class LofTheme
         draw.AddRectFilledMultiColor(
             new Vector2(winPos.X, y),
             new Vector2(winPos.X + winSize.X, y + Px(2f)),
-            U32(Gold),
-            U32(Sky),
-            U32(Sky),
-            U32(Gold));
+            U32(Lime),
+            U32(Cyan),
+            U32(Cyan),
+            U32(Lime));
         draw.PopClipRect();
     }
 
@@ -208,19 +219,20 @@ public static class LofTheme
         Vector2 p = ImGui.GetCursorScreenPos();
         float w = MathF.Max(20f, ImGui.GetContentRegionAvail().X);
         float h = Px(1.5f);
-        uint from = U32(Gold);
-        uint to = U32(Sky with { W = 0f });
+        uint from = U32(Lime);
+        uint to = U32(Cyan with { W = 0f });
         ImGui.GetWindowDrawList().AddRectFilledMultiColor(p, p + new Vector2(w, h), from, to, to, from);
         ImGui.Dummy(new Vector2(w, h + Px(4f)));
     }
 
     public static void SubtleDivider()
     {
-        ImGui.Dummy(new Vector2(0f, Px(1f)));
+        float h = Px(4f);
         Vector2 p = ImGui.GetCursorScreenPos();
         float w = MathF.Max(20f, ImGui.GetContentRegionAvail().X);
-        ImGui.GetWindowDrawList().AddLine(p, new Vector2(p.X + w, p.Y), U32(Border), 1f);
-        ImGui.Dummy(new Vector2(w, Px(2f)));
+        float y = MathF.Floor(p.Y + (h * 0.5f)) + 0.5f;
+        ImGui.GetWindowDrawList().AddLine(new Vector2(p.X, y), new Vector2(p.X + w, y), U32(Border), 1f);
+        ImGui.Dummy(new Vector2(w, h));
     }
 
     private static Vector4 Hex(uint rgb, float a = 1f) => new(

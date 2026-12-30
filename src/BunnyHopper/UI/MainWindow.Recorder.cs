@@ -11,6 +11,79 @@ namespace BunnyHopper.UI;
 
 public sealed partial class MainWindow
 {
+    private void DrawResearchSection()
+    {
+        if (!_config.ResearchMode)
+        {
+            ImGui.Dummy(new Vector2(0f, LofTheme.Px(28f)));
+            float totalAvail = ImGui.GetContentRegionAvail().X;
+            float cardW = MathF.Min(LofTheme.Px(460f), MathF.Max(LofTheme.Px(260f), totalAvail - LofTheme.Px(24f)));
+            float startX = MathF.Max(0f, (totalAvail - cardW) * 0.5f);
+            if (startX > 0f)
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + startX);
+
+            using (LofWidgets.Card("research_locked", 18f, width: cardW))
+            {
+                float avail = ImGui.GetContentRegionAvail().X;
+                float orb = LofTheme.Px(44f);
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, (avail - orb) * 0.5f));
+                Vector2 p = ImGui.GetCursorScreenPos();
+                Vector2 c = p + new Vector2(orb * 0.5f);
+                var draw = ImGui.GetWindowDrawList();
+                draw.AddCircleFilled(c, orb * 0.5f, LofTheme.U32(LofTheme.SurfaceHover), 32);
+                draw.AddCircle(c, (orb * 0.5f) - 0.5f, LofTheme.U32(LofTheme.BorderStrong), 32, 1.2f);
+                ImGui.PushFont(UiBuilder.IconFont);
+                string ic = FontAwesomeIcon.Lock.ToIconString();
+                Vector2 isz = ImGui.CalcTextSize(ic);
+                draw.AddText(c - (isz * 0.5f), LofTheme.U32(LofTheme.TextMuted), ic);
+                ImGui.PopFont();
+                ImGui.Dummy(new Vector2(orb, orb));
+
+                ImGui.Spacing();
+                string title = Loc.T("nav.research");
+                Vector2 titleSz = LofWidgets.CalcLargeTextSize(title, 1.2f);
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, (avail - titleSz.X) * 0.5f));
+                LofWidgets.LargeText(title, 1.2f, LofTheme.TextStrong);
+
+                ImGui.Spacing();
+                ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + avail);
+                string msg = Loc.T("nav.lab_locked_msg");
+                Vector2 msgSz = ImGui.CalcTextSize(msg, wrapWidth: avail);
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, (avail - msgSz.X) * 0.5f));
+                ImGui.TextColored(LofTheme.TextMuted, msg);
+                ImGui.PopTextWrapPos();
+
+                ImGui.Spacing();
+                ImGui.Spacing();
+                string enableBtn = Loc.T("nav.lab_enable_btn");
+                float btnW = LofWidgets.ButtonWidth(enableBtn, FontAwesomeIcon.Unlock);
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, (avail - btnW) * 0.5f));
+                if (LofWidgets.Button("##research_enable", enableBtn, LofButtonStyle.Primary, FontAwesomeIcon.Unlock))
+                {
+                    _config.ResearchMode = true;
+                    Save();
+                }
+            }
+            return;
+        }
+
+        if (_researchTabLang != Loc.Active)
+        {
+            _researchTabLang = Loc.Active;
+            _researchTabLabels[0] = Loc.T("nav.recorder");
+            _researchTabLabels[1] = Loc.T("nav.diagnostics");
+        }
+
+        float segW = MathF.Min(LofTheme.Px(260f), ImGui.GetContentRegionAvail().X);
+        LofWidgets.SegmentedControl("##research_subtab", _researchTabLabels, ref _researchSubTab, segW);
+        ImGui.Spacing();
+
+        if (_researchSubTab == 0)
+            DrawRecorderSection();
+        else
+            DrawDiagnosticsSection();
+    }
+
     private void DrawRecorderSection()
     {
         uint territoryId = _clientState.TerritoryType;
@@ -18,7 +91,7 @@ public sealed partial class MainWindow
 
         LofWidgets.PageHeader(Loc.T("nav.recorder"), Loc.T("page.recorder_sub"));
 
-        using (LofWidgets.Card("rec_status", 14f,
+        using (LofWidgets.Card("rec_status", 11f,
                    border: capturing ? LofTheme.Danger with { W = 0.5f } : null,
                    tint: capturing ? LofTheme.Danger with { W = 0.10f } : null))
         {
@@ -53,16 +126,16 @@ public sealed partial class MainWindow
             float btnW = LofWidgets.ButtonWidth(action, actionIcon);
             string clock = capturing ? LofUiText.FormatClock(_captureManager.ElapsedSec) : string.Empty;
             float clockScale = 1.55f;
-            float clockW = capturing ? ImGui.CalcTextSize(clock).X * clockScale : 0f;
+            Vector2 clockSz = capturing ? LofWidgets.CalcLargeTextSize(clock, clockScale) : Vector2.Zero;
             float gap = LofTheme.Px(14f);
-            float right = clockW + (capturing ? gap : 0f) + btnW;
+            float right = clockSz.X + (capturing ? gap : 0f) + btnW;
 
             bool sameRow = RightAlignBlock(right, gap * 2f);
             float baseY = ImGui.GetCursorPosY();
-            float rowH = sameRow ? orb : ImGui.GetFontSize() * clockScale;
+            float rowH = sameRow ? orb : MathF.Max(clockSz.Y, ImGui.GetFrameHeight());
             if (capturing)
             {
-                ImGui.SetCursorPosY(baseY + ((rowH - (ImGui.GetFontSize() * clockScale)) * 0.5f));
+                ImGui.SetCursorPosY(baseY + ((rowH - clockSz.Y) * 0.5f));
                 LofWidgets.LargeText(clock, clockScale, LofTheme.TextStrong);
                 ImGui.SameLine(0f, gap);
             }
@@ -89,7 +162,7 @@ public sealed partial class MainWindow
             ImGui.EndTable();
         }
 
-        using (LofWidgets.Card("rec_options", 12f))
+        using (LofWidgets.Card("rec_options", 10f))
         {
             bool autoLof = _config.AutoCaptureLeapOfFaith;
             if (LofWidgets.SettingRowToggle("rec_auto", Loc.T("rec.opt_auto"), Loc.T("rec.opt_auto_sub"), ref autoLof))

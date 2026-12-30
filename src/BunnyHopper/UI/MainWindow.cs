@@ -13,17 +13,16 @@ using BunnyHopper.UI.Theme;
 namespace BunnyHopper.UI;
 
 /// <summary>
-/// Main plugin window: left navigation rail (Course, AutoPilot, Display, Recorder, Diagnostics) and themed content cards.
+/// Main plugin window: top BUNNYHOPPER header bar (Course, Display, Research)
+/// and obsidian themed content cards.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
     private enum Section
     {
         Course = 0,
-        AutoPilot = 1,
-        Display = 2,
-        Recorder = 3,
-        Diagnostics = 4,
+        Display = 1,
+        Research = 2,
     }
 
     private readonly Configuration _config;
@@ -31,11 +30,26 @@ public sealed partial class MainWindow : Window
     private readonly ZonePacketCapture _packetCapture;
     private readonly TelemetryCaptureManager _captureManager;
     private readonly LivePrototypeCoordinator _liveCoordinator;
+    private readonly SolverSplitTracker _splitTracker;
     private readonly Action _saveConfig;
 
     private Section _section = Section.Course;
+    private int _researchSubTab = 0;
+    private bool _apSettingsOpen = false;
+    private bool _apAdvancedOpen = false;
+    private bool _stoppedByUser = false;
     private string _dirInput;
     private string _cachePathInput;
+
+    // Reusable per-frame buffers (zero allocation at 60Hz)
+    private readonly List<(string Text, Vector4 Color, bool Filled, Vector4? TextColor)> _statusPills = new(4);
+    private readonly List<(string Text, Vector4 Color)> _legendItems = new(6);
+    private UiLanguage? _legendLang;
+    private readonly string[] _researchTabLabels = new string[2];
+    private UiLanguage? _researchTabLang;
+    private readonly string[] _rangeLabels = new string[2];
+    private UiLanguage? _rangeLang;
+    private static readonly string[] LangLabels = ["English", "\uD55C\uAD6D\uC5B4"];
 
     public MainWindow(
         Configuration config,
@@ -43,6 +57,7 @@ public sealed partial class MainWindow : Window
         ZonePacketCapture packetCapture,
         TelemetryCaptureManager captureManager,
         LivePrototypeCoordinator liveCoordinator,
+        SolverSplitTracker splitTracker,
         Action saveConfig)
         : base("BunnyHopper###BunnyHopperMain")
     {
@@ -51,15 +66,16 @@ public sealed partial class MainWindow : Window
         _packetCapture = packetCapture;
         _captureManager = captureManager;
         _liveCoordinator = liveCoordinator;
+        _splitTracker = splitTracker;
         _saveConfig = saveConfig;
         _dirInput = config.OutputDirectory;
         _cachePathInput = config.RuntimeCachePath;
 
-        Size = new Vector2(880f, 640f);
+        Size = new Vector2(900f, 600f);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(680f, 460f),
+            MinimumSize = new Vector2(620f, 440f),
             MaximumSize = new Vector2(1800f, 1400f),
         };
         RespectCloseHotkey = true;
@@ -78,152 +94,162 @@ public sealed partial class MainWindow : Window
         LofTheme.TitleBarAccent();
         using var content = LofTheme.WindowContent();
 
-        RecordAutoPilotHistory();
+        if (_config.ResearchMode)
+            RecordAutoPilotHistory();
+        _splitTracker.Update(_liveCoordinator.LatestSnapshot, _liveCoordinator.LivePlayerPosition, _liveCoordinator.LivePlayerSpeedXZ);
 
-        float railWidth = LofTheme.Px(196f);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, LofTheme.Px(12f, 12f));
-        const ImGuiWindowFlags railFlags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.AlwaysUseWindowPadding;
-        if (ImGui.BeginChild("##LofRail", new Vector2(railWidth, 0f), false, railFlags))
-            DrawRail();
-        ImGui.EndChild();
-        ImGui.PopStyleVar();
+        if (_liveCoordinator.AutoPilotMode != AutoPilotMode.Off)
+            _stoppedByUser = false;
 
-        ImGui.SameLine(0f, LofTheme.Px(12f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, LofTheme.Px(4f, 2f));
+        DrawHeaderBar();
+
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, LofTheme.Px(4f, 4f));
         if (ImGui.BeginChild("##LofContent", Vector2.Zero, false, ImGuiWindowFlags.AlwaysUseWindowPadding))
         {
             switch (_section)
             {
                 case Section.Course: DrawCourseSection(); break;
-                case Section.AutoPilot: DrawAutoPilotSection(); break;
                 case Section.Display: DrawDisplaySection(); break;
-                case Section.Recorder: DrawRecorderSection(); break;
-                case Section.Diagnostics: DrawDiagnosticsSection(); break;
+                case Section.Research: DrawResearchSection(); break;
             }
         }
         ImGui.EndChild();
         ImGui.PopStyleVar();
     }
 
-    // ------------------------------------------------------------------ rail
+    // ------------------------------------------------------------------ top header bar
 
-    private void DrawRail()
+    private void DrawHeaderBar()
     {
-        DrawRailBackground();
-
-        // Brand block
-        Vector2 logoPos = ImGui.GetCursorScreenPos();
-        float logo = LofTheme.Px(28f);
+        float headerH = LofTheme.Px(40f);
+        Vector2 startScreen = ImGui.GetCursorScreenPos();
+        float fullW = MathF.Max(LofTheme.Px(200f), ImGui.GetContentRegionAvail().X);
         var draw = ImGui.GetWindowDrawList();
-        LofWidgets.GradientRoundedRect(draw, logoPos, logoPos + new Vector2(logo, logo), LofTheme.Gold, LofTheme.Sky, LofTheme.Px(7f), 14);
-        draw.AddRect(logoPos, logoPos + new Vector2(logo, logo), LofTheme.U32(new Vector4(1f, 1f, 1f, 0.14f)), LofTheme.Px(7f));
-        ImGui.PushFont(UiBuilder.IconFont);
-        string icon = FontAwesomeIcon.Trophy.ToIconString();
-        Vector2 isz = ImGui.CalcTextSize(icon);
-        draw.AddText(logoPos + ((new Vector2(logo, logo) - isz) * 0.5f), LofTheme.U32(LofTheme.Ink), icon);
-        ImGui.PopFont();
-        ImGui.Dummy(new Vector2(logo, logo));
-        ImGui.SameLine(0f, LofTheme.Px(9f));
-        ImGui.BeginGroup();
-        ImGui.TextColored(LofTheme.TextStrong, "BunnyHopper");
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() - LofTheme.Px(4f));
-        ImGui.TextColored(LofTheme.TextFaint, Loc.T("nav.subtitle"));
-        ImGui.EndGroup();
 
-        ImGui.Spacing();
-        LofTheme.GradientDivider();
+        // Fill header background across the window inner width + 1px bottom BorderStrong
+        draw.AddRectFilled(
+            startScreen,
+            new Vector2(startScreen.X + fullW, startScreen.Y + headerH),
+            LofTheme.U32(LofTheme.Rail));
+        draw.AddLine(
+            new Vector2(startScreen.X, startScreen.Y + headerH - 0.5f),
+            new Vector2(startScreen.X + fullW, startScreen.Y + headerH - 0.5f),
+            LofTheme.U32(LofTheme.BorderStrong),
+            1f);
 
-        float w = MathF.Max(60f, ImGui.GetContentRegionAvail().X);
+        // Left: BUNNYHOPPER wordmark
+        const float wordScale = 1.15f;
+        Vector2 bunnySz = LofWidgets.CalcHeroNumericSize("BUNNY", wordScale);
+        Vector2 hopperSz = LofWidgets.CalcHeroNumericSize("HOPPER", wordScale);
+        float wordH = MathF.Max(bunnySz.Y, hopperSz.Y);
+        float wordY = (headerH - wordH) * 0.5f;
+
+        float curX = startScreen.X + LofTheme.Px(12f);
+        ImGui.SetCursorScreenPos(new Vector2(curX, startScreen.Y + wordY));
+        LofWidgets.HeroNumericText("BUNNY", wordScale, LofTheme.TextStrong);
+        curX += bunnySz.X + LofTheme.Px(1f);
+
+        ImGui.SetCursorScreenPos(new Vector2(curX, startScreen.Y + wordY));
+        LofWidgets.HeroNumericText("HOPPER", wordScale, LofTheme.Lime);
+        curX += hopperSz.X + LofTheme.Px(14f);
+
+        // Vertical hairline divider after brand
+        draw.AddLine(
+            new Vector2(curX, startScreen.Y + LofTheme.Px(10f)),
+            new Vector2(curX, startScreen.Y + headerH - LofTheme.Px(10f)),
+            LofTheme.U32(LofTheme.BorderStrong),
+            1f);
+        curX += LofTheme.Px(8f);
+
+        // Center-left: 1-line top tabs
         var snap = _liveCoordinator.LatestSnapshot;
+        bool inCourse = snap.Phase is LiveCoursePhase.WaitingForTrophies or LiveCoursePhase.Active or LiveCoursePhase.InLaunchFlight or LiveCoursePhase.GoalReached;
         Vector4? courseDot = snap.Phase switch
         {
             LiveCoursePhase.Active or LiveCoursePhase.InLaunchFlight => LofTheme.Success,
-            LiveCoursePhase.WaitingForTrophies => LofTheme.Gold,
-            LiveCoursePhase.GoalReached => LofTheme.Sky,
+            LiveCoursePhase.WaitingForTrophies => LofTheme.Lime,
+            LiveCoursePhase.GoalReached => LofTheme.Cyan,
             _ => null,
         };
         bool apOn = _liveCoordinator.AutoPilotMode != AutoPilotMode.Off;
+        bool capturing = _captureManager.IsCapturing;
 
-        NavEntry(Section.Course, FontAwesomeIcon.Flag, Loc.T("nav.course"), w, courseDot);
-        NavEntry(Section.AutoPilot, FontAwesomeIcon.Robot, Loc.T("nav.autopilot"), w, null, apOn ? Loc.T("badge.on") : null, LofTheme.Success);
-        NavEntry(Section.Display, FontAwesomeIcon.LayerGroup, Loc.T("nav.display"), w);
-        NavEntry(Section.Recorder, FontAwesomeIcon.DotCircle, Loc.T("nav.recorder"), w, null, _captureManager.IsCapturing ? "REC" : null, LofTheme.Danger);
-        NavEntry(Section.Diagnostics, FontAwesomeIcon.Wrench, Loc.T("nav.diagnostics"), w);
+        ImGui.SetCursorScreenPos(new Vector2(curX, startScreen.Y));
+        if (LofWidgets.TopTab("##loftop_course", Loc.T("nav.course"), _section == Section.Course, headerH,
+                dotColor: courseDot, badge: apOn ? Loc.T("badge.on") : null, badgeColor: LofTheme.Lime))
+            _section = Section.Course;
+        curX = ImGui.GetItemRectMax().X;
 
-        DrawRailFooter(w, snap);
-    }
+        ImGui.SetCursorScreenPos(new Vector2(curX, startScreen.Y));
+        if (LofWidgets.TopTab("##loftop_disp", Loc.T("nav.display"), _section == Section.Display, headerH))
+            _section = Section.Display;
+        curX = ImGui.GetItemRectMax().X;
 
-    private void NavEntry(Section s, FontAwesomeIcon icon, string label, float width, Vector4? dot = null, string? badge = null, Vector4? badgeColor = null)
-    {
-        if (LofWidgets.NavItem($"##lofnav_{(int)s}", icon, label, _section == s, width, dot, badge, badgeColor))
-            _section = s;
-    }
-
-    private void DrawRailFooter(float width, LiveCourseStateSnapshot snap)
-    {
-        float lineH = ImGui.GetTextLineHeightWithSpacing();
-        float footerH = (lineH * 4f) + LofTheme.Px(14f);
-        float targetY = ImGui.GetWindowHeight() - ImGui.GetStyle().WindowPadding.Y - footerH;
-        if (ImGui.GetCursorPosY() + LofTheme.Px(8f) > targetY)
-            return;
-
-        ImGui.SetCursorPosY(targetY);
-        LofTheme.SubtleDivider();
-        ImGui.Dummy(new Vector2(0f, LofTheme.Px(2f)));
-
-        bool pktOk = _packetCapture.ZoneRxActive && snap.PacketTrackingActive;
-        LofWidgets.StatusLine(
-            Loc.T("rail.packets"),
-            pktOk ? Loc.T("status.ok") : (_packetCapture.ZoneRxActive ? Loc.T("status.idle") : Loc.T("status.off")),
-            pktOk ? LofTheme.Success : (_packetCapture.ZoneRxActive ? LofTheme.TextFaint : LofTheme.Danger),
-            width: width);
-
-        LofWidgets.StatusLine(
-            Loc.T("rail.cache"),
-            _liveCoordinator.CacheLoaded ? Loc.Tf("rail.cache_value", _liveCoordinator.CacheTableCount) : Loc.T("status.off"),
-            _liveCoordinator.CacheLoaded ? LofTheme.Success : LofTheme.Danger,
-            width: width);
-
-        bool inCourse = snap.Phase is LiveCoursePhase.WaitingForTrophies or LiveCoursePhase.Active or LiveCoursePhase.InLaunchFlight;
-        (string moveText, Vector4 moveDot, Vector4 moveCol, string? moveTip) = !inCourse
-            ? ("-", LofTheme.TextFaint, LofTheme.TextFaint, null)
-            : !string.IsNullOrEmpty(snap.ActiveSpeedStateLabel)
-                ? (LofUiText.CompactSpeedLabel(snap, _config.EnableDynamicSpeedRouting),
-                   LofUiText.SpeedStateColor(snap, _config.EnableDynamicSpeedRouting),
-                   LofUiText.SpeedStateColor(snap, _config.EnableDynamicSpeedRouting),
-                   LofUiText.LocalizedSpeedBadge(snap, _config.EnableDynamicSpeedRouting))
-                : snap.SpeedWarning switch
-            {
-                MovementSpeedWarningKind.NoJogBuff => (Loc.T("move.no_jog"), LofTheme.Warning, LofTheme.Warning, (string?)null),
-                MovementSpeedWarningKind.SprintActive => (Loc.T("move.sprint"), LofTheme.Warning, LofTheme.Warning, (string?)null),
-                _ => (Loc.T("move.jog"), LofTheme.Success, LofTheme.TextStrong, (string?)null),
-            };
-        LofWidgets.StatusLine(Loc.T("rail.movement"), moveText, moveDot, moveCol, width, moveTip);
-
-        ImGui.TextColored(LofTheme.TextFaint, $"v{Plugin.PluginVersion}");
-    }
-
-    private static void DrawRailBackground()
-    {
-        Vector2 min = ImGui.GetWindowPos();
-        Vector2 max = min + ImGui.GetWindowSize();
-        float rounding = LofTheme.Px(LofTheme.RadiusLg);
-        var draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(min, max, LofTheme.U32(LofTheme.Rail), rounding);
-
-        Vector2 start = min + new Vector2(1f, 1f);
-        float peakY = MathF.Min(max.Y - 1f, min.Y + LofTheme.Px(36f));
-        float endY = MathF.Min(max.Y - 1f, min.Y + MathF.Min(LofTheme.Px(150f), (max.Y - min.Y) * 0.45f));
-        uint zero = LofTheme.U32(LofTheme.Gold with { W = 0f });
-        uint peak = LofTheme.U32(LofTheme.Gold with { W = 0.08f });
-        uint skyZero = LofTheme.U32(LofTheme.Sky with { W = 0f });
-        if (peakY > start.Y + 1f && endY > peakY + 1f)
+        ImGui.SetCursorScreenPos(new Vector2(curX, startScreen.Y));
+        if (_config.ResearchMode)
         {
-            draw.AddRectFilledMultiColor(start, new Vector2(max.X - 1f, peakY), zero, zero, peak, peak);
-            draw.AddRectFilledMultiColor(new Vector2(start.X, peakY), new Vector2(max.X - 1f, endY), peak, peak, skyZero, skyZero);
+            if (LofWidgets.TopTab("##loftop_research", Loc.T("nav.research"), _section == Section.Research, headerH,
+                    badge: capturing ? "REC" : null, badgeColor: LofTheme.Crimson))
+                _section = Section.Research;
+        }
+        else
+        {
+            if (LofWidgets.TopTab("##loftop_research_locked", Loc.T("nav.lab_short"), _section == Section.Research, headerH,
+                    dimmed: true, icon: FontAwesomeIcon.Lock))
+                _section = Section.Research;
+        }
+        float tabsRightX = ImGui.GetItemRectMax().X;
+
+        // Right-aligned live status pills & version
+        string verText = $"v{Plugin.PluginVersion}";
+        Vector2 verSz = ImGui.CalcTextSize(verText);
+        float rightX = startScreen.X + fullW - LofTheme.Px(12f);
+
+        float verX = rightX - verSz.X;
+        if (verX > tabsRightX + LofTheme.Px(12f))
+        {
+            draw.AddText(
+                new Vector2(verX, startScreen.Y + ((headerH - verSz.Y) * 0.5f)),
+                LofTheme.U32(LofTheme.TextMuted),
+                verText);
+            rightX = verX - LofTheme.Px(10f);
         }
 
-        draw.AddRect(min, max, LofTheme.U32(LofTheme.Border), rounding);
+        if (inCourse && rightX > tabsRightX + LofTheme.Px(20f))
+        {
+            string mapName = LofUiText.MapName(_clientState.TerritoryType);
+            string coursePill = snap.VariantCode != null ? $"{mapName} {snap.VariantCode}" : mapName;
+            Vector2 cpSz = ImGui.CalcTextSize(coursePill);
+            float cpW = cpSz.X + LofTheme.Px(16f);
+            float cpH = cpSz.Y + LofTheme.Px(6f);
+            if (rightX - cpW > tabsRightX + LofTheme.Px(8f))
+            {
+                Vector2 cpMin = new(rightX - cpW, startScreen.Y + ((headerH - cpH) * 0.5f));
+                draw.AddRectFilled(cpMin, cpMin + new Vector2(cpW, cpH), LofTheme.U32(LofTheme.LimeSoft), LofTheme.Px(LofTheme.RadiusSm));
+                draw.AddRect(cpMin, cpMin + new Vector2(cpW, cpH), LofTheme.U32(LofTheme.Lime with { W = 0.72f }), LofTheme.Px(LofTheme.RadiusSm));
+                draw.AddText(new Vector2(cpMin.X + LofTheme.Px(8f), cpMin.Y + LofTheme.Px(3f)), LofTheme.U32(LofTheme.Lime), coursePill);
+                rightX = cpMin.X - LofTheme.Px(8f);
+            }
+        }
+
+        if (!_config.ResearchMode && capturing && rightX > tabsRightX + LofTheme.Px(20f))
+        {
+            const string recText = "REC";
+            Vector2 recSz = ImGui.CalcTextSize(recText);
+            float recW = recSz.X + LofTheme.Px(14f);
+            float recH = recSz.Y + LofTheme.Px(6f);
+            if (rightX - recW > tabsRightX + LofTheme.Px(8f))
+            {
+                Vector2 recMin = new(rightX - recW, startScreen.Y + ((headerH - recH) * 0.5f));
+                draw.AddRectFilled(recMin, recMin + new Vector2(recW, recH), LofTheme.U32(LofTheme.CrimsonSoft), LofTheme.Px(LofTheme.RadiusSm));
+                draw.AddRect(recMin, recMin + new Vector2(recW, recH), LofTheme.U32(LofTheme.Crimson with { W = 0.8f }), LofTheme.Px(LofTheme.RadiusSm));
+                draw.AddText(new Vector2(recMin.X + LofTheme.Px(7f), recMin.Y + LofTheme.Px(3f)), LofTheme.U32(LofTheme.Crimson), recText);
+            }
+        }
+
+        // Advance cursor below the header bar
+        ImGui.SetCursorScreenPos(new Vector2(startScreen.X, startScreen.Y + headerH));
+        ImGui.Dummy(new Vector2(fullW, 0f));
     }
 
     // ------------------------------------------------------------------ shared helpers
@@ -290,7 +316,7 @@ public sealed partial class MainWindow : Window
         using (LofWidgets.Card(id, 10f))
         {
             LofWidgets.Faint(label);
-            LofWidgets.ValueWithUnit(value, unit, 1.3f, valueColor);
+            LofWidgets.ValueWithUnit(value, unit, 1.3f, valueColor, useNumericFont: true);
             if (!string.IsNullOrEmpty(foot))
                 ImGui.TextColored(footColor ?? LofTheme.TextMuted, foot);
         }

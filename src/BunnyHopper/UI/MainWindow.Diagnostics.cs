@@ -32,27 +32,64 @@ public sealed partial class MainWindow
             ImGui.EndTable();
         }
 
-        using (LofWidgets.Card("diag_env", 12f))
+        using (LofWidgets.Card("diag_autopilot", 10f))
+        {
+            LofWidgets.CardHeader(FontAwesomeIcon.TachometerAlt, Loc.T("diag.ap_activity"));
+            DrawAutoPilotTimeline();
+            ImGui.Spacing();
+            DrawReadinessChipRow(_liveCoordinator.IsRouteEngineReady, _liveCoordinator.MoveHooksActive, _packetCapture.ZoneRxActive && snap.PacketTrackingActive);
+        }
+
+        if (BeginGrid("##lofdiag_ap_stats", 3, 130f))
+        {
+            var ap = _liveCoordinator.LatestAutoPilotOutput;
+            bool hooksOk = _liveCoordinator.MoveHooksActive;
+            ImGui.TableNextColumn();
+            float err = ap.LastLandingErrorXZ;
+            bool hasLanding = err > 0.0001f || ap.LastLandingErrorY > 0.0001f;
+            Vector4 errCol = !hasLanding ? LofTheme.TextFaint : (err <= 0.8f ? LofTheme.Success : (err <= 1.6f ? LofTheme.Warning : LofTheme.Danger));
+            StatTile("ap_tile_landing", Loc.T("ap.last_landing"), hasLanding ? $"{err:F2}" : "-", hasLanding ? Loc.T("unit.dist") : "",
+                hasLanding ? Loc.Tf("ap.landing_dy", ap.LastLandingErrorY) : Loc.T("ap.no_landing"), errCol);
+            ImGui.TableNextColumn();
+            StatTile("ap_tile_replans", Loc.T("ap.replans"), $"{snap.ReplanCount}", "",
+                snap.BlacklistedManeuverCount > 0 ? Loc.Tf("ap.replans_bl", snap.BlacklistedManeuverCount) : Loc.T("ap.this_session"));
+            ImGui.TableNextColumn();
+            StatTile("ap_tile_hook", Loc.T("ap.move_hook"), hooksOk ? Loc.T("ap.hook_on") : Loc.T("ap.hook_off"), "",
+                _liveCoordinator.LegacyMoveMode ? Loc.T("ap.mode_legacy") : Loc.T("ap.mode_standard"), hooksOk ? LofTheme.Success : LofTheme.Danger);
+            ImGui.EndTable();
+        }
+
+        using (LofWidgets.Card("diag_env", 10f))
         {
             LofWidgets.CardHeader(FontAwesomeIcon.Microchip, Loc.T("diag.environment"));
-            ImGui.Spacing();
-            KeyValue(Loc.T("diag.game_version"), _packetCapture.GameVersion);
-            KeyValue(Loc.T("diag.territory"), $"{territoryId} ({LofUiText.MapName(territoryId)})");
-            if (!string.IsNullOrEmpty(_packetCapture.HookSummary))
-                KeyValue(Loc.T("diag.hook_rvas"), _packetCapture.HookSummary, wrap: true);
-            if (!string.IsNullOrEmpty(_packetCapture.StatusNote))
-                KeyValue(Loc.T("diag.packet_note"), _packetCapture.StatusNote, LofTheme.Warning, wrap: true);
-            KeyValue(Loc.T("diag.move_hook"), _liveCoordinator.MoveHookStatus, _liveCoordinator.MoveHooksActive ? LofTheme.TextMuted : LofTheme.Danger, wrap: true);
+
+            string kGameVer = Loc.T("diag.game_version");
+            string kTerritory = Loc.T("diag.territory");
+            string kHookRvas = Loc.T("diag.hook_rvas");
+            string kPacketNote = Loc.T("diag.packet_note");
+            string kMoveHook = Loc.T("diag.move_hook");
+            float envKeyW = MaxKeyWidth(kGameVer, kTerritory, kHookRvas, kPacketNote, kMoveHook);
+
+            if (BeginKeyValueTable("##diag_env_kv", envKeyW))
+            {
+                KeyValueRow(kGameVer, _packetCapture.GameVersion);
+                KeyValueRow(kTerritory, $"{territoryId} ({LofUiText.MapName(territoryId)})");
+                if (!string.IsNullOrEmpty(_packetCapture.HookSummary))
+                    KeyValueRow(kHookRvas, _packetCapture.HookSummary, wrap: true);
+                if (!string.IsNullOrEmpty(_packetCapture.StatusNote))
+                    KeyValueRow(kPacketNote, _packetCapture.StatusNote, LofTheme.Warning, wrap: true);
+                KeyValueRow(kMoveHook, _liveCoordinator.MoveHookStatus, _liveCoordinator.MoveHooksActive ? LofTheme.TextMuted : LofTheme.Danger, wrap: true);
+                ImGui.EndTable();
+            }
 
             ImGui.Spacing();
             if (LofWidgets.Button("##diag_sync", Loc.T("diag.sync_keys"), LofButtonStyle.Default, FontAwesomeIcon.Key))
                 _packetCapture.SyncKeysFromLiveDispatcher();
         }
 
-        using (LofWidgets.Card("diag_cache", 12f))
+        using (LofWidgets.Card("diag_cache", 10f))
         {
             LofWidgets.CardHeader(FontAwesomeIcon.Database, Loc.T("diag.cache"));
-            ImGui.Spacing();
             ImGui.TextColored(_liveCoordinator.CacheLoaded ? LofTheme.Success : LofTheme.Danger, _liveCoordinator.CacheStatusMessage);
             string reload = Loc.T("diag.reload");
             float rw = LofWidgets.ButtonWidth(reload, FontAwesomeIcon.Sync);
@@ -67,22 +104,57 @@ public sealed partial class MainWindow
                 _liveCoordinator.ReloadCache(_cachePathInput.Trim());
         }
 
-        using (LofWidgets.Card("diag_course", 12f))
+        using (LofWidgets.Card("diag_course", 10f))
         {
             LofWidgets.CardHeader(FontAwesomeIcon.Route, Loc.T("diag.course_internals"));
-            ImGui.Spacing();
-            KeyValue(Loc.T("diag.phase"), snap.Phase.ToString());
-            KeyValue(Loc.T("diag.profile"), snap.ActiveProfile.ToString());
-            KeyValue(Loc.T("diag.packet_truth"), snap.PacketTrackingActive ? Loc.T("status.ok") : Loc.T("status.off"));
-            KeyValue(Loc.T("diag.route"), Loc.Tf("diag.route_value", snap.CurrentSegmentIndex, snap.CurrentRoute?.Segments.Count ?? 0, snap.CurrentWaypointIndex, snap.ReplanCount));
-            KeyValue(Loc.T("diag.solve"), $"{snap.LastSolveMicroseconds:F0} us (max {snap.MaxSolveMicroseconds:F0} us)");
-            KeyValue(Loc.T("diag.speed_state"), snap.ActiveSpeedStateLabel);
-            KeyValue(Loc.T("diag.blacklisted"), $"{snap.BlacklistedManeuverCount}");
-            if (!string.IsNullOrEmpty(snap.StatusNote))
-                KeyValue(Loc.T("diag.status_note"), snap.StatusNote, wrap: true);
+
+            string kPhase = Loc.T("diag.phase");
+            string kProfile = Loc.T("diag.profile");
+            string kPkt = Loc.T("diag.packet_truth");
+            string kZeroBake = Loc.T("diag.zerobake");
+            string kRoute = Loc.T("diag.route");
+            string kSolve = Loc.T("diag.solve");
+            string kSpeed = Loc.T("diag.speed_state");
+            string kBlack = Loc.T("diag.blacklisted");
+            string kStatus = Loc.T("diag.status_note");
+            string kClocks = Loc.T("diag.gimmick_clocks");
+            float courseKeyW = MathF.Max(
+                MaxKeyWidth(kPhase, kProfile, kPkt, kZeroBake, kRoute),
+                MaxKeyWidth(kSolve, kSpeed, kBlack, kStatus, kClocks));
+
+            if (BeginKeyValueTable("##diag_course_kv", courseKeyW))
+            {
+                KeyValueRow(kPhase, snap.Phase.ToString());
+                KeyValueRow(kProfile, snap.ActiveProfile.ToString());
+                KeyValueRow(kPkt, snap.PacketTrackingActive ? Loc.T("status.ok") : Loc.T("status.off"));
+                KeyValueRow(
+                    kZeroBake,
+                    $"Enabled={_config.UseZeroBakeEngine}  Context={_liveCoordinator.HasZeroBakeContext}  Ready={_liveCoordinator.IsRouteEngineReady}",
+                    _liveCoordinator.HasZeroBakeContext ? LofTheme.Lime : LofTheme.TextMuted);
+                KeyValueRow(kRoute, Loc.Tf("diag.route_value", snap.CurrentSegmentIndex, snap.CurrentRoute?.Segments.Count ?? 0, snap.CurrentWaypointIndex, snap.ReplanCount));
+                KeyValueRow(kSolve, $"{snap.LastSolveMicroseconds:F0} us (max {snap.MaxSolveMicroseconds:F0} us)");
+                KeyValueRow(kSpeed, snap.ActiveSpeedStateLabel);
+                KeyValueRow(kBlack, $"{snap.BlacklistedManeuverCount}");
+                if (snap.GimmickClocks.Count > 0)
+                {
+                    var sb = new System.Text.StringBuilder(96);
+                    for (int i = 0; i < snap.GimmickClocks.Count; i++)
+                    {
+                        if (i > 0)
+                            sb.Append(", ");
+                        var c = snap.GimmickClocks[i];
+                        float nextSec = c.GetSecondsUntilNextPulse(snap.SessionTimeSec);
+                        sb.Append(Loc.Tf("course.clock", c.Param2, nextSec, c.EstimatedPeriodSec));
+                    }
+                    KeyValueRow(kClocks, sb.ToString(), LofTheme.RouteUpdraft, wrap: true);
+                }
+                if (!string.IsNullOrEmpty(snap.StatusNote))
+                    KeyValueRow(kStatus, snap.StatusNote, wrap: true);
+                ImGui.EndTable();
+            }
         }
 
-        using (LofWidgets.Card("diag_audit", 12f))
+        using (LofWidgets.Card("diag_audit", 10f))
         {
             LofWidgets.CardHeader(FontAwesomeIcon.Crosshairs, Loc.T("diag.audit"));
             string run = Loc.T("diag.audit_run");
@@ -102,10 +174,9 @@ public sealed partial class MainWindow
             }
         }
 
-        using (LofWidgets.Card("diag_trophies", 12f))
+        using (LofWidgets.Card("diag_trophies", 10f))
         {
             LofWidgets.CardHeader(FontAwesomeIcon.Trophy, Loc.Tf("diag.tracked", snap.TrackedTrophies.Count));
-            ImGui.Spacing();
             if (ImGui.BeginTable("##lof_tracked", 6, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.NoSavedSettings, new Vector2(-1f, LofTheme.Px(190f))))
             {
                 ImGui.TableSetupScrollFreeze(0, 1);
@@ -116,8 +187,10 @@ public sealed partial class MainWindow
                 ImGui.TableSetupColumn(Loc.T("diag.col_status"), ImGuiTableColumnFlags.WidthStretch);
                 ImGui.TableSetupColumn("AOI", ImGuiTableColumnFlags.WidthFixed, LofTheme.Px(40f));
                 ImGui.TableHeadersRow();
-                foreach (var t in snap.TrackedTrophies)
+                var trophies = snap.TrackedTrophies;
+                for (int i = 0; i < trophies.Count; i++)
                 {
+                    var t = trophies[i];
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
                     ImGui.TextUnformatted(t.PlannedVisitOrder > 0 ? $"#{t.PlannedVisitOrder}" : "-");
@@ -146,14 +219,20 @@ public sealed partial class MainWindow
             }
         }
 
-        using (LofWidgets.Card("diag_player", 12f))
+        using (LofWidgets.Card("diag_player", 10f))
         {
             LofWidgets.CardHeader(FontAwesomeIcon.User, Loc.T("diag.player"));
-            ImGui.Spacing();
             var p = _captureManager.LivePosition;
-            KeyValue(Loc.T("diag.position"), $"({p.X:F2}, {p.Y:F2}, {p.Z:F2})  yaw {_captureManager.LiveYawRad:F2}");
-            KeyValue(Loc.T("diag.speed"), $"XZ {_captureManager.LiveSpeedXZ:F2}  Vy {_captureManager.LiveVy:F2}");
-            KeyValue(Loc.T("diag.flags"), $"Jump={_captureManager.LiveIsJumping}  Walk={_captureManager.LiveIsWalking}  Jog={_captureManager.LiveHasJog}  Sprint={_captureManager.LiveHasSprint}");
+            string kPos = Loc.T("diag.position");
+            string kSpd = Loc.T("diag.speed");
+            string kFlags = Loc.T("diag.flags");
+            if (BeginKeyValueTable("##diag_player_kv", MaxKeyWidth(kPos, kSpd, kFlags)))
+            {
+                KeyValueRow(kPos, $"({p.X:F2}, {p.Y:F2}, {p.Z:F2})  yaw {_captureManager.LiveYawRad:F2}");
+                KeyValueRow(kSpd, $"XZ {_captureManager.LiveSpeedXZ:F2}  Vy {_captureManager.LiveVy:F2}");
+                KeyValueRow(kFlags, $"Jump={_captureManager.LiveIsJumping}  Walk={_captureManager.LiveIsWalking}  Jog={_captureManager.LiveHasJog}  Sprint={_captureManager.LiveHasSprint}");
+                ImGui.EndTable();
+            }
 
             var objs = _captureManager.GetTrackedObjectsSnapshot();
             ImGui.Spacing();
@@ -168,8 +247,9 @@ public sealed partial class MainWindow
                 ImGui.TableSetupColumn("dY", ImGuiTableColumnFlags.WidthFixed, LofTheme.Px(52f));
                 ImGui.TableSetupColumn("State", ImGuiTableColumnFlags.WidthFixed, LofTheme.Px(80f));
                 ImGui.TableHeadersRow();
-                foreach (var o in objs)
+                for (int i = 0; i < objs.Count; i++)
                 {
+                    var o = objs[i];
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
                     ImGui.TextColored(LofTheme.TextMuted, $"0x{o.EntityId:X}");
@@ -205,12 +285,30 @@ public sealed partial class MainWindow
         }
     }
 
-    private static void KeyValue(string key, string value, Vector4? valueColor = null, bool wrap = false)
+    private static float MaxKeyWidth(string a, string b, string c)
+        => MathF.Max(ImGui.CalcTextSize(a).X, MathF.Max(ImGui.CalcTextSize(b).X, ImGui.CalcTextSize(c).X));
+
+    private static float MaxKeyWidth(string a, string b, string c, string d)
+        => MathF.Max(MaxKeyWidth(a, b, c), ImGui.CalcTextSize(d).X);
+
+    private static float MaxKeyWidth(string a, string b, string c, string d, string e)
+        => MathF.Max(MaxKeyWidth(a, b, c, d), ImGui.CalcTextSize(e).X);
+
+    private static bool BeginKeyValueTable(string id, float maxKeyWidth)
     {
-        float keyW = LofTheme.Px(120f);
-        float start = ImGui.GetCursorPosX();
+        if (!ImGui.BeginTable(id, 2, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.NoSavedSettings))
+            return false;
+        ImGui.TableSetupColumn("K", ImGuiTableColumnFlags.WidthFixed, maxKeyWidth + LofTheme.Px(14f));
+        ImGui.TableSetupColumn("V", ImGuiTableColumnFlags.WidthStretch);
+        return true;
+    }
+
+    private static void KeyValueRow(string key, string value, Vector4? valueColor = null, bool wrap = false)
+    {
+        ImGui.TableNextRow();
+        ImGui.TableNextColumn();
         ImGui.TextColored(LofTheme.TextFaint, key);
-        ImGui.SameLine(start + keyW);
+        ImGui.TableNextColumn();
         if (wrap)
         {
             ImGui.PushStyleColor(ImGuiCol.Text, valueColor ?? LofTheme.Text);
@@ -221,5 +319,102 @@ public sealed partial class MainWindow
         {
             ImGui.TextColored(valueColor ?? LofTheme.Text, value);
         }
+    }
+
+    private void DrawReadinessChipRow(bool engineReady, bool hooksOk, bool pktOk)
+    {
+        float gap = LofTheme.Px(6f);
+        string cacheLbl = Loc.T("rail.cache");
+        string hookLbl = Loc.T("ap.move_hook");
+        string pktLbl = Loc.T("rail.packets");
+
+        DrawReadinessChip(cacheLbl, engineReady,
+            engineReady ? (_liveCoordinator.CacheLoaded ? Loc.Tf("rail.cache_value", _liveCoordinator.CacheTableCount) : Loc.T("status.ok"))
+                        : (_liveCoordinator.HasZeroBakeContext ? Loc.T("ap.ready_zerobake_building") : Loc.T("status.off")));
+        ImGui.SameLine(0f, gap);
+        DrawReadinessChip(hookLbl, hooksOk, hooksOk ? Loc.T("ap.hook_on") : Loc.T("ap.hook_off"));
+        ImGui.SameLine(0f, gap);
+        DrawReadinessChip(pktLbl, pktOk, pktOk ? Loc.T("status.ok") : (_packetCapture.ZoneRxActive ? Loc.T("status.idle") : Loc.T("status.off")));
+    }
+
+    private static void DrawReadinessChip(string label, bool ok, string status)
+    {
+        Vector4 col = ok ? LofTheme.Success : LofTheme.Danger;
+        LofWidgets.DotPill($"{label}: {status}", col);
+    }
+
+    private void DrawAutoPilotTimeline()
+    {
+        float width = ImGui.GetContentRegionAvail().X;
+        float h = LofTheme.Px(6f);
+        Vector2 pos = ImGui.GetCursorScreenPos();
+        var draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(pos, pos + new Vector2(width, h), LofTheme.U32(LofTheme.Input), h * 0.5f);
+
+        double now = ImGui.GetTime();
+        double t0 = now - ApHistorySeconds;
+        float gap = LofTheme.Px(2f);
+        bool anyActivity = false;
+        for (int i = 0; i < _apHistory.Count; i++)
+        {
+            double a = Math.Max(t0, _apHistory[i].Time);
+            double b = i + 1 < _apHistory.Count ? _apHistory[i + 1].Time : now;
+            if (b <= t0 || b - a <= 0.0)
+                continue;
+            float x0 = pos.X + (float)((a - t0) / ApHistorySeconds * width);
+            float x1 = pos.X + (float)((b - t0) / ApHistorySeconds * width) - gap;
+            if (x1 - x0 < 1f)
+                continue;
+            var st = _apHistory[i].State;
+            Vector4 col = LofUiText.SubStateColor(st);
+            if (st == AutoPilotSubState.Idle)
+                col = col with { W = 0.35f };
+            else
+                anyActivity = true;
+            draw.AddRectFilled(new Vector2(x0, pos.Y), new Vector2(x1, pos.Y + h), LofTheme.U32(col), h * 0.5f);
+        }
+        ImGui.Dummy(new Vector2(width, h));
+
+        string window = Loc.T("ap.timeline_window");
+        float ww = ImGui.CalcTextSize(window).X;
+        if (!anyActivity)
+        {
+            LofWidgets.Faint(Loc.T("ap.timeline_empty"));
+            ImGui.SameLine(MathF.Max(ImGui.GetCursorPosX() + LofTheme.Px(10f), ImGui.GetContentRegionMax().X - ww));
+            LofWidgets.Faint(window);
+            return;
+        }
+
+        float avail = ImGui.GetContentRegionAvail().X - ww - LofTheme.Px(12f);
+        float used = 0f;
+        float itemGap = LofTheme.Px(9f);
+        DrawTimelineLegendItem(ref used, avail, itemGap, Loc.T("route.walk"), LofTheme.RouteWalk);
+        DrawTimelineLegendItem(ref used, avail, itemGap, Loc.T("route.jump"), LofTheme.RouteJump);
+        DrawTimelineLegendItem(ref used, avail, itemGap, Loc.T("route.updraft"), LofTheme.RouteUpdraft);
+        DrawTimelineLegendItem(ref used, avail, itemGap, Loc.T("route.boost"), LofTheme.RouteBoost);
+        DrawTimelineLegendItem(ref used, avail, itemGap, Loc.T("ap.sub.trophydwell"), LofTheme.TextMuted);
+        DrawTimelineLegendItem(ref used, avail, itemGap, Loc.T("ap.timeline_paused"), LofTheme.Warning);
+        DrawTimelineLegendItem(ref used, avail, itemGap, Loc.T("ap.timeline_stuck"), LofTheme.Danger);
+        DrawTimelineLegendItem(ref used, avail, itemGap, Loc.T("ap.timeline_done"), LofTheme.Success);
+
+        if (LofWidgets.RightAlignOrWrap(ww, 8f))
+            LofWidgets.Faint(window);
+        else
+            LofWidgets.Faint(window);
+    }
+
+    private static void DrawTimelineLegendItem(ref float used, float maxRowWidth, float gap, string label, Vector4 color)
+    {
+        float itemW = (LofTheme.Px(4f) * 2f) + LofTheme.Px(5f) + ImGui.CalcTextSize(label).X;
+        if (used > 0f && used + gap + itemW <= maxRowWidth)
+        {
+            ImGui.SameLine(0f, gap);
+            used += gap + itemW;
+        }
+        else
+        {
+            used = itemW;
+        }
+        LofWidgets.Legend(label, color);
     }
 }

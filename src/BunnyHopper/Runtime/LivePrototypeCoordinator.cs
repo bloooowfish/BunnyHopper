@@ -83,6 +83,8 @@ public sealed class LivePrototypeCoordinator : IDisposable
     private int _directorMemoryAheadFrames;
 
     public bool CacheLoaded { get; private set; }
+    public bool HasZeroBakeContext => _controller.HasZeroBakeContext;
+    public bool IsRouteEngineReady => _config.UseZeroBakeEngine ? (_probeCatalog != null && (_controller.HasZeroBakeContext || CacheLoaded)) : CacheLoaded;
     public string CacheStatusMessage { get; private set; } = "Cache not loaded";
     public double CacheLoadMs { get; private set; }
     public int CacheVariantCount { get; private set; }
@@ -92,6 +94,8 @@ public sealed class LivePrototypeCoordinator : IDisposable
     public bool LegacyMoveMode => _movementExecutor.LegacyMode;
     public string MoveHookStatus => _movementExecutor.StatusNote;
     public JumpState LiveJumpState { get; private set; }
+    public Vector3 LivePlayerPosition { get; private set; }
+    public float LivePlayerSpeedXZ { get; private set; }
     public AutoPilotMode AutoPilotMode => _autoPilot.Mode;
     public AutoPilotOutput LatestAutoPilotOutput { get; private set; }
     public CollisionAuditReport? LastCollisionAudit { get; private set; }
@@ -441,6 +445,8 @@ public sealed class LivePrototypeCoordinator : IDisposable
             _prevFrameDt = 0f;
             _hasPrevPrevPos = false;
             _prevFilteredSpeedXZ = 0f;
+            LivePlayerPosition = Vector3.Zero;
+            LivePlayerSpeedXZ = 0f;
             LastCollisionAudit = null;
             _autoCollisionAuditDone = false;
             _activeCollisionAuditJob = null;
@@ -534,6 +540,8 @@ public sealed class LivePrototypeCoordinator : IDisposable
         }
         Vector3 vel = _prevFrameTicks > 0 ? (pos - _prevPos) / dt : Vector3.Zero;
         float speedXZ = MathF.Sqrt(vel.X * vel.X + vel.Z * vel.Z);
+        LivePlayerPosition = pos;
+        LivePlayerSpeedXZ = speedXZ;
 
         bool isJumping = false;
         bool isWalking = false;

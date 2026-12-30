@@ -38,9 +38,12 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ZonePacketCapture _packetCapture;
     private readonly TelemetryCaptureManager _captureManager;
     private readonly LivePrototypeCoordinator _liveCoordinator;
+    private readonly SolverSplitTracker _splitTracker;
+    private readonly GameHudLayoutTracker _hudLayout;
     private readonly WorldOverlayRenderer _overlayRenderer;
     private readonly MainWindow _mainWindow;
     private readonly HudWindow _hudWindow;
+    private readonly HudTimingBarWindow _hudTimingWindow;
 
     public Plugin()
     {
@@ -75,12 +78,16 @@ public sealed class Plugin : IDalamudPlugin
             _packetCapture,
             _captureManager);
 
+        _splitTracker = new SolverSplitTracker();
+        _hudLayout = new GameHudLayoutTracker(GameGui);
+
         _overlayRenderer = new WorldOverlayRenderer(
             _config,
             GameGui,
             ClientState,
             ObjectTable,
-            _liveCoordinator);
+            _liveCoordinator,
+            _hudLayout);
 
         _mainWindow = new MainWindow(
             _config,
@@ -88,13 +95,27 @@ public sealed class Plugin : IDalamudPlugin
             _packetCapture,
             _captureManager,
             _liveCoordinator,
+            _splitTracker,
             () => PluginInterface.SavePluginConfig(_config));
         _mainWindow.IsOpen = _config.OpenWindowOnStartup;
 
-        _hudWindow = new HudWindow(_config, ClientState, _liveCoordinator, () => _mainWindow.IsOpen = true);
+        _hudWindow = new HudWindow(
+            _config,
+            ClientState,
+            _liveCoordinator,
+            _splitTracker,
+            () => _mainWindow.IsOpen = true);
+
+        _hudTimingWindow = new HudTimingBarWindow(
+            _config,
+            ClientState,
+            _liveCoordinator,
+            _splitTracker,
+            _hudLayout);
 
         _windowSystem.AddWindow(_mainWindow);
         _windowSystem.AddWindow(_hudWindow);
+        _windowSystem.AddWindow(_hudTimingWindow);
 
         PluginInterface.UiBuilder.Draw += OnDraw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleWindow;
@@ -147,15 +168,15 @@ public sealed class Plugin : IDalamudPlugin
         {
             case "start":
                 if (_captureManager.StartCapture($"Command '/bhcap start' in T{ClientState.TerritoryType}"))
-                    ChatGui.Print($"[BunnyHopper] Capture started: {_captureManager.ActiveSessionDir}");
+                    ChatGui.Print(Loc.Tf("chat.cap_started", _captureManager.ActiveSessionDir));
                 else
-                    ChatGui.Print("[BunnyHopper] Already capturing.");
+                    ChatGui.Print(Loc.T("chat.cap_already"));
                 break;
             case "stop":
                 string saved = _captureManager.StopCapture();
                 ChatGui.Print(string.IsNullOrEmpty(saved)
-                    ? "[BunnyHopper] No active capture."
-                    : $"[BunnyHopper] Saved capture -> {saved}");
+                    ? Loc.T("chat.cap_none")
+                    : Loc.Tf("chat.cap_saved", saved));
                 break;
             case "open":
                 _mainWindow.IsOpen = true;
@@ -174,49 +195,51 @@ public sealed class Plugin : IDalamudPlugin
             case "overlay":
                 _config.Show3DOverlay = !_config.Show3DOverlay;
                 PluginInterface.SavePluginConfig(_config);
-                ChatGui.Print($"[BunnyHopper] 3D overlay: {(_config.Show3DOverlay ? "ON" : "OFF")}");
+                ChatGui.Print(Loc.T(_config.Show3DOverlay ? "chat.overlay_on" : "chat.overlay_off"));
                 break;
             case "replan":
                 _liveCoordinator.ForceReplan();
-                ChatGui.Print("[BunnyHopper] Forced route replan.");
+                ChatGui.Print(Loc.T("chat.replan"));
                 break;
             case "reload":
                 bool ok = _liveCoordinator.ReloadCache(_config.RuntimeCachePath);
-                ChatGui.Print($"[BunnyHopper] Cache reload: {(ok ? _liveCoordinator.CacheStatusMessage : "FAILED")}");
+                ChatGui.Print(ok
+                    ? Loc.Tf("chat.reload", _liveCoordinator.CacheStatusMessage)
+                    : Loc.T("chat.reload_failed"));
                 break;
             case "step":
                 if (!_liveCoordinator.MoveHooksActive)
-                    ChatGui.Print("[BunnyHopper] Movement hooks unavailable.");
+                    ChatGui.Print(Loc.T("chat.hooks_unavail"));
                 else
                 {
                     _liveCoordinator.StartAutoStep();
-                    ChatGui.Print("[BunnyHopper] Auto-step started (single maneuver).");
+                    ChatGui.Print(Loc.T("chat.step_started"));
                 }
                 break;
             case "auto":
                 if (_liveCoordinator.AutoPilotMode != LeapOfFaith.Core.Runtime.AutoPilotMode.Off)
                 {
                     _liveCoordinator.StopAutoMove("Command /bh auto toggle off");
-                    ChatGui.Print("[BunnyHopper] Auto-run stopped.");
+                    ChatGui.Print(Loc.T("chat.auto_stopped"));
                 }
                 else if (!_liveCoordinator.MoveHooksActive)
                 {
-                    ChatGui.Print("[BunnyHopper] Movement hooks unavailable.");
+                    ChatGui.Print(Loc.T("chat.hooks_unavail"));
                 }
                 else
                 {
                     _liveCoordinator.StartAutoContinuous();
-                    ChatGui.Print("[BunnyHopper] Auto-run started.");
+                    ChatGui.Print(Loc.T("chat.auto_started"));
                 }
                 break;
             case "stop":
                 _liveCoordinator.StopAutoMove("Command /bh stop");
-                ChatGui.Print("[BunnyHopper] Auto-move stopped.");
+                ChatGui.Print(Loc.T("chat.auto_stopped"));
                 break;
             case "hud":
                 _config.ShowCompactHud = !_config.ShowCompactHud;
                 PluginInterface.SavePluginConfig(_config);
-                ChatGui.Print($"[BunnyHopper] Compact HUD: {(_config.ShowCompactHud ? "ON" : "OFF")}");
+                ChatGui.Print(Loc.T(_config.ShowCompactHud ? "chat.hud_on" : "chat.hud_off"));
                 break;
             default:
                 ToggleWindow();

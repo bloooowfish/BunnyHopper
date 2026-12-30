@@ -11,11 +11,11 @@ public sealed class Configuration : IPluginConfiguration
 
     public string OutputDirectory { get; set; } = string.Empty;
 
-    public bool AutoCaptureLeapOfFaith { get; set; } = true;
+    public bool AutoCaptureLeapOfFaith { get; set; } = false;
 
-    public bool CaptureZonePackets { get; set; } = true;
+    public bool CaptureZonePackets { get; set; } = false;
 
-    public bool AutoAuditLiveCollisionOnEntry { get; set; } = true;
+    public bool AutoAuditLiveCollisionOnEntry { get; set; } = false;
 
     public float ProximityRadiusXZ { get; set; } = 2.5f;
 
@@ -64,4 +64,6 @@ public sealed class Configuration : IPluginConfiguration
     public bool HudLocked { get; set; } = false;
 
     public float HudBackgroundAlpha { get; set; } = 0.84f;
+
+    public bool ResearchMode { get; set; } = false;
 }
